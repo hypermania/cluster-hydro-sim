@@ -630,34 +630,34 @@ void ThreeFluidSim::realign() {
   double rMax = max({R[FS][param.N-1], R[FB][param.N-1], R[FD][param.N-1]});
     
   newR = rMin * pow(rMax / rMin, VectorXd::LinSpaced(param.N, 0.0, 1.0).array()).matrix();
-		      
+  // Division/multiplication can round the upper endpoint away from rMax.
+  newR[param.N-1] = rMax;
     
   for (int f = 0; f < NF; ++f) {
-    // Align density (log-log interp)
+    // Remap cumulative mass, then difference it to obtain shell densities.
+    // Stretch only the last source shell to the common outer boundary: this
+    // retains its mass without introducing vacuum cells (U = 1.5 P/rho).
+    // newRho is scratch for the new cumulative masses until Menc is replaced.
     for (int i = 0; i < param.N; ++i) {
       auto it = lower_bound(R[f].begin(), R[f].end(), newR[i]);
       int idx = it - R[f].begin();
-      if(idx == 0) {
-	// Assuming dRho/dr = 0 in first Lagrangian zone
-	newRho[i] = Rho[f][0]; 
-      } else if(idx < param.N) {
-	// Logarithmic interpolation between R[f][idx-1] and R[f][idx]
-	double t = (log(newR[i]) - log(R[f][idx-1])) / (log(R[f][idx]) - log(R[f][idx-1]));
-	newRho[i] = exp(log(Rho[f][idx-1]) * (1-t) + log(Rho[f][idx]) * t);
-	// cout << "f,i,idx,newR,t,newRho,Rho = " << f << "," << i << "," << idx << "," << newR[i] << "," << t << "," << newRho[i] << "," << Rho[f][i] << endl;
+      if(i == param.N-1) {
+        newRho[i] = Menc[f][param.N-1]; // Exact endpoint, no extrapolated mass.
+      } else if(idx == 0) {
+        // Constant density inside the first source shell, including r=0.
+        newRho[i] = Menc[f][0] * pow(newR[i] / R[f][0], 3);
       } else {
-	// Extrapolate from the two outermost active shells.
-	double t = (log(newR[i]) - log(R[f][param.N-2])) / (log(R[f][param.N-1]) - log(R[f][param.N-2]));
-	newRho[i] = exp(log(Rho[f][param.N-2]) * (1-t) + log(Rho[f][param.N-1]) * t);
-	// cout << "f,i,idx,newR,t,newRho,Rho = " << f << "," << i << "," << idx << "," << newR[i] << "," << t << "," << newRho[i] << "," << Rho[f][i] << endl;
+        idx = min(idx, int(param.N)-1);
+        const double upper = idx == param.N-1 ? rMax : R[f][idx];
+        const double t = log(newR[i] / R[f][idx-1]) / log(upper / R[f][idx-1]);
+        newRho[i] = Menc[f][idx-1] * exp(t * log(Menc[f][idx] / Menc[f][idx-1]));
       }
     }
-    Rho[f] = newRho;
-      
-    // Recompute Menc
-    Menc[f][0] = newRho[0] * pow(newR[0], 3) / 3.0;
+    Menc[f] = newRho;
+    Rho[f][0] = 3 * Menc[f][0] / pow(newR[0], 3);
     for (int i = 1; i < param.N; ++i) {
-      Menc[f][i] = Menc[f][i-1] + newRho[i] * (pow(newR[i], 3) - pow(newR[i-1], 3)) / 3.0;
+      Rho[f][i] = 3 * (Menc[f][i] - Menc[f][i-1]) /
+        (pow(newR[i], 3) - pow(newR[i-1], 3));
     }
       
   }

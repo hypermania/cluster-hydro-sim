@@ -72,23 +72,24 @@ int main(){try {
             "composed accepted observers");
     require(s.param.Deltat==before.Deltat && s.Deltat!=s.param.Deltat,
             "adaptive timestep mutated configuration");
-    // First-step legacy values verify unchanged physical operators. Later
-    // checkpoints use the requested U-only controller, not the removed clamp.
-    near(obs.history.binary_number[1],direct?0.05921317884254938:0.05921317884250146);
-    near(obs.history.energy[1],direct?-0.01633436448083242:-0.016334364480814084);
-    near(obs.history.time_trh.back(),direct?0.15480564391023888:0.1614706543170104,
+    // Cumulative-mass remap baselines; old density-interpolation histories
+    // included artificial mass loss. Keep an independent invariant as well.
+    near(obs.history.mass.back(),obs.history.mass.front(),2e-12,"conserved total mass");
+    near(obs.history.binary_number[1],0.059252609940385802);
+    near(obs.history.energy[1],direct?-0.016350048485867085:-0.016350048485865121);
+    near(obs.history.time_trh.back(),direct?0.15500672431204432:0.16146253111322981,
          trajectory_tolerance,direct?"direct: time_trh after 100 steps":"control: time_trh after 100 steps");
-    near(obs.history.binary_number.back(),direct?3.7803196421511673:3.944598556969823,
+    near(obs.history.binary_number.back(),direct?3.8041436307791865:3.9640559350767797,
          trajectory_tolerance,"binary number after 100 steps");
-    near(obs.history.central_density.back(),direct?0.25338476565548906:0.2540186390001849,
+    near(obs.history.central_density.back(),direct?0.25331237932696382:0.25392128235128064,
          trajectory_tolerance,"central density after 100 steps");
-    near(obs.history.mass.back(),direct?0.3315133739660246:0.33150299314851595,
+    near(obs.history.mass.back(),direct?0.3333328322938181:0.33333283229381683,
          trajectory_tolerance,"mass after 100 steps");
-    near(obs.history.energy.back(),direct?-0.016171023627247684:-0.01617020194595756,
+    near(obs.history.energy.back(),direct?-0.016305689945722981:-0.016305405904139994,
          trajectory_tolerance,"energy after 100 steps");
     obs.save(dir);
   }
-  std::cout<<"legacy histories and independent parameters passed\n";
+  std::cout<<"mass-conserving histories and independent parameters passed\n";
   ThreeFluidSim s;
   auto reset=[&]{s.param=statlerParameters();s.param.N=150;s.param.maxSteps=1;
                  initializeCaptureCluster(s,initial);};

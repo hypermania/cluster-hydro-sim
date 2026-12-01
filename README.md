@@ -22,8 +22,8 @@ continuity, momentum, random-plus-bulk energy and enclosed mass in one
 banded solve; its derivation and validation status are documented in
 [`docs/moving_three_fluid.md`](docs/moving_three_fluid.md). The mode-2
 binary-formation example has also been audited operator by operator; formation
-is conservative to roundoff, but the complete trajectory is currently
-dominated by nonconservative grid realignment.
+is conservative to roundoff. Realignment now conserves each component's total
+mass, but hydrostatic pressure reconstruction does not enforce energy conservation.
 
 ## Numerical method
 
@@ -72,8 +72,16 @@ One evolution step consists of:
    each relaxation solve. The solve includes the finite-mass outer shell and
    imposes the one-sided equation
    `-P[N-1]/(R[N-1]-R[N-2]) + M[N-1] Rho[N-1]/R[N-1]^2 = 0`.
-5. Logarithmic-grid realignment, followed by reconstruction of enclosed mass
-   and hydrostatic pressure.
+5. Logarithmic-grid realignment by linear interpolation of `log(Menc)` in
+   `log(R)`, followed by shell densities
+   `Rho[i] = 3 (Menc[i]-Menc[i-1]) / (R[i]^3-R[i-1]^3)` and the existing
+   hydrostatic pressure reconstruction. At the center use `M(0)=0` and
+   constant-density continuation (`M` proportional to `r^3`). Pin each
+   component's final enclosed mass to its pre-remap value. If its outer
+   radius is smaller than the common maximum, stretch its final source
+   shell to that maximum without adding mass, avoiding vacuum cells in the
+   positive-density solver. This changes neither the thermal boundary nor
+   the physical tidal-removal prescription.
 
 Formation is therefore applied before hydrostatic projection. The accepted
 state at the end of the step has passed through relaxation and the common-grid
@@ -347,11 +355,11 @@ Before using the results for scientific inference, add invariant and
 convergence checks appropriate to the experiment. Important current limits
 include:
 
-- the log-density interpolation used during realignment is not
-  mass-conservative; in a previously audited mode-2 run, it removed 17.462% of the
-  initial mass and dominates the resolved-energy error;
-- the standalone hydrostatic check does not yet cover mass conservation,
-  energy conservation, complete-run regression, or grid convergence;
+- cumulative-mass realignment conserves total component masses, but does not
+  enforce entropy or energy conservation; older log-density-remap trajectories
+  (including the audit reporting 17.462% mass loss) must be rerun;
+- the remapping and bounded-evolution mass checks do not establish energy
+  conservation or long-run grid convergence;
 - mode-2 formation is locally mass- and resolved-energy-conservative to
   roundoff, but its donor depletion and recipient growth are not included in
   timestep acceptance;

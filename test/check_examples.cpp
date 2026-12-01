@@ -3,6 +3,48 @@
 #include <numbers>
 #include <stdexcept>
 
+void checkMassRealignment() {
+  ThreeFluidSim s;s.initSolver(32);
+  // Different inner/outer extents and a trace component exercise both boundaries.
+  for(int f=0;f<NF;++f) {
+    const double scale=f==FD?1e-12:1.+f;
+    for(int i=0;i<s.param.N;++i) {
+      s.R[f][i]=(.01+.003*f)*std::pow(1000.+100*f,double(i)/(s.param.N-1));
+      s.Menc[f][i]=scale*std::pow(s.R[f][i],1.7);
+      const double lo=i?s.R[f][i-1]:0,prior=i?s.Menc[f][i-1]:0;
+      s.Rho[f][i]=3*(s.Menc[f][i]-prior)/(std::pow(s.R[f][i],3)-std::pow(lo,3));
+    }
+  }
+  const auto oldR=s.R,oldM=s.Menc;
+  auto close=[](double a,double b) {
+    if(!std::isfinite(a)||std::abs(a-b)>2e-12*std::abs(b))
+      throw std::runtime_error("cumulative-mass realignment mismatch");
+  };
+  s.realign();s.sanityCheck();
+  for(int f=0;f<NF;++f) {
+    if(s.R[f][0]!=oldR[FS][0] || s.R[f].tail(1)[0]!=oldR[FD].tail(1)[0])
+      throw std::runtime_error("realignment changed grid endpoints");
+    if(s.Menc[f].tail(1)[0]!=oldM[f].tail(1)[0])
+      throw std::runtime_error("realignment changed endpoint mass");
+    double sum=0;
+    for(int i=0;i<s.param.N;++i) {
+      const double r=s.R[f][i],lo=i?s.R[f][i-1]:0;
+      sum+=s.Rho[f][i]*(std::pow(r,3)-std::pow(lo,3))/3;
+      close(sum,s.Menc[f][i]);
+      if(r<=oldR[f][0])close(s.Menc[f][i],oldM[f][0]*std::pow(r/oldR[f][0],3));
+      else if(r<=oldR[f][s.param.N-2])
+        close(s.Menc[f][i],(f==FD?1e-12:1.+f)*std::pow(r,1.7));
+    }
+    close(sum,oldM[f].tail(1)[0]);
+  }
+  const auto alignedRho=s.Rho;
+  for(int iteration=0;iteration<100;++iteration)s.realign();
+  for(int f=0;f<NF;++f)for(int i=0;i<s.param.N;++i)close(s.Rho[f][i],alignedRho[f][i]);
+  s.updateEnclosedMass();
+  for(int f=0;f<NF;++f)close(s.Menc[f].tail(1)[0],oldM[f].tail(1)[0]);
+  std::cout<<"cumulative-mass remap: power law, inner/outer boundaries, trace fluid, repeated identity passed\n";
+}
+
 void checkFormationModes() {
   ThreeFluidSim initial;initial.initSolver(8);
   initial.param.ms=.1;initial.param.mb=.2;initial.param.md=.01;
@@ -65,20 +107,40 @@ void setup(ThreeFluidSim& s,int mode) {
     if(mode==8)p.binary_formation=BINARY_FORMATION_RODRIGUEZ;
     if(mode==6)p.c4.fill(0);
   }
-  p.maxSteps=100;
+  p.maxSteps=mode==5?1000:100;
 }
 
 int main(){try {
+  checkMassRealignment();
   checkFormationModes();
   for(int mode=0;mode<9;++mode) {
     ThreeFluidSim s;setup(s,mode);
     KeyValueObserver observer;s.evolve(observer);
-    if(s.step!=100 || observer.t_list.size()!=101)
+    if(s.step!=s.param.maxSteps || observer.t_list.size()!=size_t(s.param.maxSteps+1))
       throw std::runtime_error("unexpected accepted history length");
     s.sanityCheck();
-    for(int f=0;f<NF;++f)
+    for(int f=0;f<NF;++f) {
       if(observer.total_M[f].back()!=s.Menc[f][s.param.N-1])
         throw std::runtime_error("observer mass mismatch");
+      double integrated=0;
+      for(int i=0;i<s.param.N;++i) {
+        const double lo=i?s.R[f][i-1]:0;
+        integrated+=s.Rho[f][i]*(std::pow(s.R[f][i],3)-std::pow(lo,3))/3;
+      }
+      if(std::abs(integrated/s.Menc[f][s.param.N-1]-1)>2e-12)
+        throw std::runtime_error("density integral disagrees with conserved mass");
+    }
+    if(s.param.tidal_cutoff==TIDAL_CUTOFF_OFF) {
+      double before=0,after=0;
+      for(int f=0;f<NF;++f) {
+        before+=observer.total_M[f].front();after+=observer.total_M[f].back();
+        if(s.param.binary_formation==BINARY_FORMATION_OFF &&
+           std::abs(observer.total_M[f].back()/observer.total_M[f].front()-1)>2e-12)
+          throw std::runtime_error("isolated evolution lost species mass");
+      }
+      if(std::abs(after/before-1)>2e-12)
+        throw std::runtime_error("isolated evolution lost total mass");
+    }
     std::cout<<"example="<<mode<<" steps="<<s.step<<" time="<<s.totalTime<<" passed=1\n";
   }
   return 0;
