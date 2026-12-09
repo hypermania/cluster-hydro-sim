@@ -1,0 +1,458 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=0.8in]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,hyperref}
+\providecommand{\PlanOutput}{output/plan500/plots}
+\title{20 November simulation plan: setup and numerical status}
+\author{}
+\date{2 December 2026 --- corrected campaign in progress}
+\begin{document}
+\maketitle
+\noindent
+We rerun the plan with cumulative-mass realignment, rather than reuse
+the earlier mass-losing trajectories. The requested long-time campaign
+is \emph{not complete}: none of the original 58 attempts reached its time horizon.
+In particular, two reproducible early failures
+come from unresolved outer-shell mass differences, as described below.
+Those attempts used the unmodified solver. A subsequently approved
+roundoff repair and the first completed long-time result are reported
+in the final section; the remaining corrected cases are still running.
+
+\section{Cases and conventions}
+The campaign contains 58 cases. The four binary prescriptions are:
+no binary heating or formation; a primordial binary population without
+formation; three-body formation only; and three-body plus tidal-capture
+formation. Each is run with and without dark matter, both in isolation
+and at initial tidal radii $r_{J,0}/a=2,5,10,20,50,100$. Two additional
+isolated no-binary controls use $\gamma=0.1,0.4$, compared with the default
+$\gamma=0.01$ in the encounter Coulomb logarithms. These are all the
+combinations in points 1a--5d of the plan.
+
+All cases have $N_\star=N_s+2N_b=10^6$ stellar constituents,
+$m_b=2m_s$, and target $170\,t_{\rm rh,0}$. The canonical Plummer
+initializer is used with 500 zones. The additional conduction multiplier
+is one: no collapse-time fit is applied. The primordial fraction is
+defined as $N_b/(N_s+N_b)=10^{-6}$, so that
+\begin{equation}
+ \frac{M_b}{M_s}=\frac{2\times10^{-6}}{1-10^{-6}}.
+\end{equation}
+Formation cases start at $M_b/M_s=10^{-10}$, about $5\times10^{-5}$
+binaries, rather than a finite primordial population. The no-binary
+control retains the same positive numerical tracer but disables binary
+heating and formation.
+
+In DM cases we take $M_d=M_s+M_b$, equal Plummer scale radii, and
+$m_d/m_s=10^{-10}$. In no-DM cases $M_d/M_s=10^{-16}$ and the required
+third component is a stellar-mass tracer. These are explicit initialization
+choices, not fitted parameters. The particle mass is determined from the
+initialized enclosed stellar mass: $\hat m_s=\hat M_{\star,0}/10^6$.
+All simulation state variables are dimensionless.
+
+The tidal prescription is the existing mass-scaled cutoff,
+\begin{equation}
+ r_J(t)=r_{J,0}\left[\frac{M_{\rm tot}(t)}{M_{\rm tot}(0)}\right]^{1/3},
+ \qquad \rho_f\longrightarrow(1-w\lambda\Delta\hat t)\rho_f,
+ \qquad \lambda=50.
+\end{equation}
+Here $w=1$ outside the cutoff, $w=0$ inside, and a straddling cell is
+weighted linearly in radius, exactly as implemented. The existing sink
+does not act on cell zero. There is no additional external force.
+
+\section{Clock, evolution and diagnostics}
+Let $a=r_0$ and use the analytic initial stellar Plummer half-mass radius
+$\hat r_{h,0}=(2^{2/3}-1)^{-1/2}$ and virial radius
+$\hat r_{v,0}=16/(3\pi)$. The plotting clock is
+\begin{align}
+ L_{\rm ref}&=\ln\!\left[\frac{0.4\,2\hat M_{\rm tot,0}}
+                                  {\hat m_s+\hat m_d}\right],\\
+ \frac{t}{t_{\rm rh,0}}&=\hat t\,
+ \frac{\ln(0.01N_\star)}
+ {0.414 L_{\rm ref}\sqrt{\hat M_{\star,0}}\hat r_{h,0}^{3/2}}.
+\end{align}
+This reference clock is unchanged across the $\gamma$ scan. In DM cases
+it remains a \emph{stellar reference} clock, not a measured relaxation
+time of the combined gravitating system. The same $L_{\rm ref}$ normalizes
+the initialized conduction, exchange and hard-heating coefficients.
+The old adapted pilot used an inconsistent denominator for its hot trace
+component and is excluded from all campaign results.
+
+Every runner calls the shared evolution routine: conduction, tidal loss,
+formation, hydrostatic projection, realignment, validation and timestep
+selection. The fractional-$U$ tolerance is $10^{-3}$, initial code timestep
+$10^{-6}$ and maximum timestep $0.01$. The density ceiling is $10^{20}$
+and the step limit is $10^7$. Final steps may overshoot the requested time.
+An exception, density ceiling or step limit is reported separately from
+successful arrival at the time horizon.
+
+The observers record component masses, central densities and dispersions,
+binary counts, energies, profiles and Lagrangian radii. The latter use
+fixed fractions of the \emph{initial} stellar mass; a target exceeding
+the retained stellar mass is undefined, not a zero radius. Escaped mass
+is integrated using the implemented tidal sink at every accepted step.
+The binary-mass change plus escaped binary mass measures cumulative
+formation. We independently monitor
+\begin{equation}
+ \epsilon_M=\frac{M_{\rm tot}(t)+M_{\rm escaped}(t)-M_{\rm tot}(0)}
+ {M_{\rm tot}(0)}.
+\end{equation}
+Small $\epsilon_M$ does not imply energy conservation or local positivity.
+The hydrostatic pressure reconstruction remains unchanged. Histories
+are sampled every 20 accepted steps; terminal exceptions do not append
+the invalid partial state. A separate diagnostic observer saves that
+state with an explicit failure label.
+
+\section{Verified outer-shell failure}
+Cumulative-mass remapping reconstructs density as
+\begin{equation}
+ \hat\rho_i=\frac{3(\hat M_i-\hat M_{i-1})}
+ {\hat r_i^3-\hat r_{i-1}^3}.
+\end{equation}
+If the shell mass approaches the spacing of representable cumulative
+masses, the two remapped values can round to the same number. Then
+$\rho_i=0$. The hydrostatic outer boundary gives $P_i=0$, and
+$U_i=3P_i/(2\rho_i)$ becomes NaN. This preserves the pinned total mass
+but is incompatible with the solver's strictly positive active shell.
+
+Two failure-state replays confirm this mechanism. Just before failure,
+the last shell mass is \emph{exactly one floating-point spacing} of the
+component's cumulative mass; in the failed state its difference is zero.
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Case & Component & $t/t_{\rm rh,0}$ & Last valid shell mass & $r/a$\\
+\midrule
+$r_{J,0}=10a$, no binaries & Single & 0.675712 & $5.5511\times10^{-17}$ & 1047.85\\
+Isolated, both formation channels & Binary & 0.497941 & $1.0842\times10^{-19}$ & 1052.33\\
+\bottomrule
+\end{tabular}
+\end{center}
+Both replays reproduce the corresponding campaign failures with the
+unchanged operators. Reducing the tolerance to $10^{-4}$ does not cure
+the problem: the two controls fail at 0.619543 and 0.161948, respectively.
+Thus a smaller timestep alone is not a demonstrated remedy. The first
+failed density is not a central collapse in either case.
+
+\IfFileExists{\PlanOutput/2_both_rt0_zoom.pdf}{
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{\PlanOutput/2_both_rt0_zoom.pdf}
+\caption{Accepted history before the isolated combined-formation failure.
+The last plotted sample precedes the final accepted step because of the
+20-step output stride. The failure occurs in the dilute outer binary shell,
+not at the plotted core. These partial curves must not be interpreted as
+a completed long-time solution.}
+\end{figure}}{}
+
+\section{Initial CMC overlay}
+The requested $N_\star=10^6$ differs from the $10^8$ particles in
+Rodriguez et al., ApJS 258 (2022) 22, Fig.~2. We retain this requested
+choice and label both values on the overlay. We do not fit or shift
+time, radius or binary number. Published curves are extracted from the
+original PDF vector paths and its axis coordinates. In particular,
+raw binary counts must not be interpreted as a matched-$N$ test.
+The three-body-only HydroSim history reaches $48.7901\,t_{\rm rh,0}$ at
+500 zones, then fails by shell crossing. A 1000-zone control reaches
+$45.1129\,t_{\rm rh,0}$ before an invalid conduction energy change.
+The plotted histories are partial solutions, not completed long-time runs.
+
+\IfFileExists{output/plan500/cmc_comparison/fig2_early.pdf}{
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.9\textwidth]{output/plan500/cmc_comparison/fig2_early.pdf}
+\caption{Early-time overlay of plan 1a and 1c against published CMC
+Fig.~2. Solid curves are HydroSim; dashed curves are CMC. The plotted
+radii enclose 0.01, 0.1, 1, 10, 50, 90 and 99 percent of the initial
+stellar mass. Stellar particle numbers differ as specified in the text.
+The no-formation HydroSim model reaches its density ceiling; formation
+continues beyond the displayed interval.}
+\end{figure}}{}
+
+\section{Terminal results and remaining work}
+All 58 cases have terminated: four reach the density ceiling, 44 fail
+with nonfinite states, four with shell crossing, four with a failed
+relaxation solve and two with invalid conduction energy changes. No case
+reaches $170\,t_{\rm rh,0}$. These failure categories are not interchangeable:
+the outer-shell mechanism was directly replayed for the two cases above,
+not proven to explain every late-time failure.
+
+The table gives terminal accepted times in units of $t_{\rm rh,0}$ at
+$\gamma=0.01$. Superscripts indicate the reason: D (density ceiling),
+N (nonfinite state), X (shell crossing), S (relaxation solve), and
+C (invalid conduction energy). The isolated no-binary controls at
+$\gamma=0.1,0.4$ reach their density ceilings at 12.4742 and 11.1336,
+compared with 15.5926 at $\gamma=0.01$. Thus $\gamma=0.01$ is the closest
+of these three collapse clocks to the published CMC value near 17,
+without a fitted conduction multiplier. This does not establish a fit
+of the entire density history.
+
+\IfFileExists{\PlanOutput/campaign_results.tex}{\input{\PlanOutput/campaign_results.tex}}{}
+
+All effective parameter records were audited: stellar number, initial
+binary fraction and formation flag, DM normalization, common tidal radii,
+tidal rate, target time, Coulomb-log normalization and unscaled conduction
+coefficients agree with the specified campaign. The tested solver matches
+merged upstream revision \texttt{2fe3262}. The largest total mass-budget
+residual in the isolated 500-zone three-body history is
+$8.21\times10^{-12}$, so conserving total mass has not cured its late
+failure. Strong stripping is also present: the $r_{J,0}=2a$ three-body
+case retains only $3.4\times10^{-6}$ of its initial mass near termination.
+
+Before collapse, the 500/1000-zone maximum differences through
+$14\,t_{\rm rh,0}$ are 2.09\% in central stellar density, 0.535\% in
+dispersion squared and 0.603\% in the fixed-initial half-mass radius.
+Post-bounce phase agreement is not established by these early comparisons.
+No failed case was silently restarted or counted as a completed run.
+The no-heating models can undergo finite-time collapse, while continuum
+predictions below roughly $10^3$ core objects require physical caution.
+
+The loss of local density resolution prevents completion of the tidal and
+capture runs. Preserving tiny shell masses
+without subtracting nearly equal cumulative totals, or explicitly treating
+vacuum/inactive outer cells, would change the numerical implementation.
+Neither was applied in the original campaign. The approved repair below
+instead reserves representable positive shell masses at fixed total mass.
+Diagnosing distinct late failures and completing the requested long-time
+comparison remain outstanding. None of those steps is replaced by the
+partial plots in this note.
+
+\paragraph{Reproducibility.}
+Campaign initialization is commit \texttt{e613744}; the launched manifest
+records revision \texttt{019c9a6} and the executable hash. Build with
+\texttt{make output/run\_plan}, run \texttt{script/run\_plan.py}, and
+plot with \texttt{script/plot\_plan.py}. The failure runner is built with
+\texttt{make output/diagnose\_plan}. All generated data stay outside Git.
+
+\section{Approved roundoff repair: first long-time result}
+Revision \texttt{3639822} leaves the endpoint mass unchanged and sweeps
+inward through the remapped cumulative masses. Whenever
+$M_i\geq M_{i+1}$, it replaces $M_i$ by the immediately preceding
+representable floating-point value below $M_{i+1}$. Thus the outer pair
+is not set equal, every resolved shell has positive mass, and the total
+component mass is unchanged. This is a roundoff redistribution, not a
+physical resolution of arbitrarily small tail masses. Tests cover a
+multi-shell plateau, trace species, repeated remapping, the independently
+integrated density, and both formerly failing evolutions through
+$t/t_{\rm rh,0}=1$. All C++ checks and 26 Python tests pass.
+
+The new 500-zone campaign retains every physical setting above and
+targets $170\,t_{\rm rh,0}$ again. The isolated three-body plus tidal-capture
+case completes 47908 steps to $170.000913\,t_{\rm rh,0}$. Its maximum
+relative mass-budget residual is $1.18\times10^{-11}$ and its inferred
+number of newly formed binaries is $54306.9$. The single-star central
+density peaks at $\hat\rho_{s,c}=5.60727$ at $9.84395\,t_{\rm rh,0}$,
+then falls to $0.0176417$ at the final time. The sampled late evolution
+shows no renewed central contraction. The energy diagnostic rises by
+$0.83536|E_0|$; binary heating is active, so this is not an energy
+conservation test. Figure~\ref{fig:corrected_capture} shows this completed
+history. The 1000-zone run also reaches the horizon, in 127961 steps,
+with a mass-budget residual of $6.16\times10^{-11}$ and $54494.3$ births.
+Over the union of saved times in the shared interval, the maximum
+500/1000-zone differences are 0.512\% in central single-star density,
+0.318\% in dispersion squared, 0.426\% in half-mass radius and 0.346\%
+in binary count. Figure~\ref{fig:capture_resolution} gives the comparison.
+This supports the smooth expansion result for this case; it is not a
+convergence result for the oscillatory three-body-only model.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{output/plan500_roundoff/plots/2_both_rt0.pdf}
+\caption{Corrected 500-zone isolated run with both formation channels,
+no tide and negligible DM. Time uses the initial stellar half-mass
+relaxation time. The tiny numerical DM tracer is shown explicitly.
+The mass residual accounts for species conversion; the plotted energy
+change includes heating.}
+\label{fig:corrected_capture}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{output/plan_roundoff_capture_resolution/shared.pdf}
+\caption{Matched 500- and 1000-zone isolated runs with both formation
+channels through the full requested horizon. No time, radius or density
+shift has been applied.}
+\label{fig:capture_resolution}
+\end{figure}
+
+Not all corrected runs succeed. With $r_{J,0}=2a$, the no-binary,
+primordial and both-formation cases terminate at approximately
+$0.634$, $0.631$ and $0.563\,t_{\rm rh,0}$, retaining respectively
+$1.99\times10^{-5}$, $2.10\times10^{-5}$ and $1.13\times10^{-4}$ of
+their initial masses. Their last proposed time steps become extremely
+small before a relaxation failure. These are numerical terminations,
+not completed long-time results or established dissolution times. Reducing
+the fractional-$U$ tolerance from $10^{-3}$ to $10^{-4}$ does not cure the
+no-binary $r_{J,0}=2a$ case: it fails after 72191 steps at
+$0.626624\,t_{\rm rh,0}$, with proposed code step
+$3.71\times10^{-144}$. Its last accepted state has positive shell masses,
+densities and energies. In the failed partial state the binary tracer's
+innermost radius changes from $48.79$ to $-23.53$, making its central
+density negative. The relaxation ordering check compares neighbouring
+radii but does not check the innermost radius against zero before the
+entropy update. This is a separate projection failure, not another empty
+outer shell; the tiny proposed time step cannot protect this projection.
+No additional solver modification has been applied. The no-binary isolated model again
+reaches the density ceiling near $15.5926\,t_{\rm rh,0}$. The corrected
+isolated three-body-only runs terminate at $48.7901$ (500 zones, shell
+crossing) and $45.1129\,t_{\rm rh,0}$ (1000 zones, invalid conduction
+energy), exactly as before this outer-shell repair. Those failures
+therefore require a separate diagnosis. Other histories
+remain incomplete; no conclusion about their late recontraction is yet
+warranted.
+
+\subsection{A timestep-independent inner-boundary reset}
+The current conduction boundary row imposes
+\begin{equation}
+ U_{f,0}^{n+1}-U_{f,1}^{n+1}=0,
+\end{equation}
+independently of the timestep. Hydrostatic realignment does not generally
+produce $U_{f,0}^{n}=U_{f,1}^{n}$. With positive finite input and fixed
+coefficients, the interior changes vanish as $\Delta t\to0$, whereas
+the controller's maximum fractional change tends to
+\begin{equation}
+ \epsilon_B=\max_f\left|\frac{U_{f,1}^{n}}{U_{f,0}^{n}}-1\right|.
+\end{equation}
+Consequently, when this boundary mismatch dominates,
+\begin{equation}
+ \Delta t_{\rm next}\simeq\Delta t\,
+ \frac{\epsilon_U}{\epsilon_B}.
+\end{equation}
+If $\epsilon_B>\epsilon_U$, reducing the timestep alone cannot satisfy
+the requested change tolerance. Repeated boundary resets and projections
+can then change the numerical state even when the stored clock no longer
+advances.
+
+A standalone operator diagnostic sets every conduction, exchange and
+heating coefficient to zero, with initial $U_0=4$ and $U_{i>0}=1$.
+It measures exactly 75\% central change for $\Delta t=0$, $10^{-12}$
+and $10^{-6}$; all interior values remain unchanged. This characterizes
+the existing matrix and controller, rather than validating time
+consistency. Run it with
+\texttt{make output/diagnose\_conduction\_boundary} followed by that
+executable. No evolution operator was changed.
+
+In the last accepted rt=2 diagnostic state above, the boundary mismatches
+are 0.01552, 0.70213 and 0.01552 for singles, binaries and DM. With
+$\epsilon_U=10^{-4}$, the predicted small-step reduction factor is about
+$1.42\times10^{-4}$. This establishes a mechanism for its timestep
+collapse, separate from the later negative-radius projection. It does
+not establish the cause of every other late failure. A time-consistent
+central energy equation with zero flux at the origin would need a separate
+derivation and implementation; simply increasing the allowed fractional
+change or ignoring the first cell would not validate the current scheme.
+
+\section{Isolated equal-mass DM case}
+The supplemental 500-zone run with both formation channels and
+$M_d=M_{\star,0}$ reaches $170.000054\,t_{\rm rh,0}$ in 119719 steps.
+It uses the same executable and prescribed settings as the queued case
+4d, including $N_\star=10^6$, no tide and $m_d/m_s=10^{-10}$.
+Its maximum mass-budget residual is $1.48\times10^{-11}$ and it forms
+$110466.2$ binaries, compared with $54306.9$ without DM.
+The central single-star density peaks at $6.62537\,t_{\rm rh,0}$,
+compared with $9.84395\,t_{\rm rh,0}$ without DM. The final code density
+is $0.0253563$. The saved late history shows continuing expansion,
+not renewed central contraction.
+
+Figure~\ref{fig:dm_capture} compares these two completed cases.
+Density is divided by its own initial stellar value, since the
+initializer partitions a fixed total-density normalization between
+stars and DM. Time is the initial stellar relaxation time of each
+model, not a fitted collapse clock. The initial stellar number,
+Plummer scale, formation prescription and conduction multiplier are
+unchanged. This is a comparison of specified DM content, not a claim
+that the two systems have the same total gravitational mass in stellar
+mass units. No resolution check of the DM case has yet been completed.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{output/plan_roundoff_dm_comparison/comparison.pdf}
+\caption{Isolated runs with both formation channels, with negligible
+DM or equal initial DM and stellar mass. Both curves reach the full
+requested horizon; there are no fitted time or density shifts.}
+\label{fig:dm_capture}
+\end{figure}
+
+The separate no-binary DM control reaches its density ceiling at
+$10.970732\,t_{\rm rh,0}$ with unchanged total mass, rather than a
+regular post-collapse branch. The primordial and three-body-only DM
+controls fail at $10.97326$ and $11.39438\,t_{\rm rh,0}$ respectively;
+both include many changing states at identical stored times before
+termination. These tails are not resolved physical evolution.
+Supplemental runs retain separate manifests
+and do not overwrite the main campaign's queued or terminal records.
+Use \path{script/compare_plan_dm.py} with the two case directories
+and an output directory to reproduce the paired plot.
+
+\section{Completed weak-tide example}
+The no-DM case with both formation channels and initial
+$r_{J,0}=50a$ reaches $170.000093\,t_{\rm rh,0}$ without repeated
+stored times. Its retained mass is $0.956983M_0$, and the maximum
+mass-plus-escape residual is $7.35\times10^{-10}M_0$. The moving cutoff
+shrinks to $49.2725a$. The model forms $54347.5$ binaries and retains
+$54049.3$, compared with $54306.9$ formed and retained in isolation.
+The single-star central density peaks at $9.82072\,t_{\rm rh,0}$ and
+ends at $\hat\rho_{s,c}=0.0176814$. After $50\,t_{\rm rh,0}$ the saved
+central density decreases and the fixed-initial half-mass radius
+increases throughout; this case shows no late recontraction.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{output/plan500_roundoff_remaining/plots/3d_both_rt50_vs_isolated.pdf}
+\caption{Completed isolated and weak-tide cases with both formation
+channels and negligible DM. Central densities use their initial values;
+both runs use the same initial stellar relaxation-time convention.
+Tidal loss changes the outer mass budget, while the central density
+history stays close to the isolated case. The figure uses the shared
+\texttt{group\_figure} routine in \texttt{script/plot\_plan.py}.}
+\label{fig:tidal50_capture}
+\end{figure}
+
+\section{Late stripping at intermediate tidal radius}
+The no-DM model with both formation channels and $r_{J,0}=20a$
+fails the shell-ordering check at $164.11583\,t_{\rm rh,0}$, before
+the requested horizon. Its retained mass falls from $0.88367M_0$ at
+$50\,t_{\rm rh,0}$ to $0.58237M_0$ at 100 and $0.13689M_0$ at 150.
+The final retained fraction is $1.5864\times10^{-5}$, approximately
+16 initial stellar constituents; only 7.93 binaries remain. The model
+forms 52635.5 binaries over its history. Its maximum mass-plus-escape
+residual is $1.13\times10^{-9}M_0$, and no changing-state repeated-time
+records occur before failure.
+
+This history shows late stripping and declining central density,
+not evidence of late central recontraction. The central stellar density
+falls from 0.21019 at 50 to 0.0044917 at 150, and the estimated core
+population falls below 1000 at $161.93497\,t_{\rm rh,0}$.
+The late continuum description is therefore poorly populated. The
+shell-crossing endpoint is a numerical failure, not a validated physical
+dissolution time. Fixed-initial mass radii cease to exist when the
+retained stellar mass drops below the corresponding initial fraction;
+their missing values must not be filled by extrapolation.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{output/plan500_roundoff_interrupted_replays/plots/3d_both_rt20.pdf}
+\caption{Both formation channels with $r_{J,0}=20a$, negligible DM and
+mass-scaled tidal stripping. The plotted history ends at the last accepted
+step before a shell-crossing failure, not at the requested horizon.}
+\end{figure}
+
+\paragraph{Campaign status.}
+Seven primary runs now reach the requested horizon: isolated models with
+both formation channels, with and without DM; no-DM tidal models with
+$r_{J,0}/a=50,100$; and DM tidal models with $r_{J,0}/a=20,50,100$.
+In each, every saved central single-star density increment after
+$50\,t_{\rm rh,0}$ is negative and every saved fixed-initial stellar
+half-mass-radius increment is positive. The final density is
+$0.0826$--$0.1066$ of its first saved value after $50\,t_{\rm rh,0}$.
+Thus none of these completed cases exhibits late recontraction by
+$170\,t_{\rm rh,0}$. This conclusion does not apply to the unfinished
+or failed three-body-only and primordial cases. The completed tidal
+models have mass-plus-escape residuals below $1.62\times10^{-9}M_0$;
+this is not an energy-conservation claim.
+
+The remaining reruns are still running. At the latest coverage
+inspection there are 56 terminal cases and two running. Seven primary
+cases have reached the horizon. Terminal records include numerical
+failures and density ceilings, not just successful long-time runs.
+Interrupted outputs are preserved separately; the cause of the earlier
+controller's disappearance is unestablished. The full requested campaign
+is therefore still incomplete.
+\end{document}

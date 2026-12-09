@@ -56,13 +56,30 @@ LDLIBS += $(foreach library,$(program_LIBRARIES),-l$(library))
 
 all: $(program_NAME)
 
+output/run_plan: test/run_plan.o $(solver_check_OBJS)
+	mkdir -p output
+	$(CXX) $(check_CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LDLIBS)
+
+output/diagnose_plan: test/diagnose_plan.cpp $(solver_check_OBJS) src/plan_reproduction.hpp
+	mkdir -p output
+	$(CXX) $(check_CXXFLAGS) $(LDFLAGS) test/diagnose_plan.cpp $(solver_check_OBJS) -o $@ $(LDLIBS)
+
+output/diagnose_conduction_boundary: test/diagnose_conduction_boundary.cpp $(solver_check_OBJS)
+	mkdir -p output
+	$(CXX) $(check_CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LDLIBS)
+
+test/run_plan.o: test/run_plan.cpp $(program_HPP_SRCS)
+	$(CXX) $(CPPFLAGS) $(check_CXXFLAGS) -c $< -o $@
+
 $(program_NAME): $(program_OBJS)
 	$(LINK.cc) $(program_OBJS) -o $(program_NAME) $(LDLIBS)
 
-check: $(check_NAME) check_statler check_examples check_moving output/check_heggie_hydro output/check_tidal_cutoff
+check: $(check_NAME) check_statler check_examples check_moving output/check_heggie_hydro output/check_tidal_cutoff output/check_plan output/run_plan output/run_december output/diagnose_plan output/diagnose_conduction_boundary
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ./output/check_plan
 	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ./$(check_NAME)
 	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ./check_statler
 	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ./check_examples
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ./output/diagnose_conduction_boundary
 	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ./check_moving
 	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ./output/check_heggie_hydro
 	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ./output/check_tidal_cutoff
@@ -71,6 +88,14 @@ check: $(check_NAME) check_statler check_examples check_moving output/check_hegg
 output/check_tidal_cutoff: test/check_tidal_cutoff.o $(solver_check_OBJS)
 	mkdir -p output
 	$(CXX) $(check_CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LDLIBS)
+
+output/run_december: test/run_december.cpp $(solver_check_OBJS) src/plan_december.hpp src/plan_reproduction.hpp
+	mkdir -p output
+	$(CXX) $(check_CXXFLAGS) $(LDFLAGS) test/run_december.cpp $(solver_check_OBJS) -o $@ $(LDLIBS)
+
+output/check_plan: test/check_plan.cpp $(solver_check_OBJS) src/plan_reproduction.hpp src/plan_december.hpp
+	mkdir -p output
+	$(CXX) $(check_CXXFLAGS) $(LDFLAGS) test/check_plan.cpp $(solver_check_OBJS) -o $@ $(LDLIBS)
 
 test/check_tidal_cutoff.o: test/check_tidal_cutoff.cpp $(program_HPP_SRCS)
 	$(CXX) $(CPPFLAGS) $(check_CXXFLAGS) -c $< -o $@

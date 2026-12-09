@@ -653,6 +653,16 @@ void ThreeFluidSim::realign() {
         newRho[i] = Menc[f][idx-1] * exp(t * log(Menc[f][idx] / Menc[f][idx-1]));
       }
     }
+    // A positive but sub-ULP shell mass can round adjacent cumulative masses
+    // equal. Keep the endpoint (total mass) fixed and reserve one representable
+    // increment per shell, working inward so a whole plateau is handled.
+    // This redistributes only roundoff-level mass; it does not add a mass floor.
+    for (int i = param.N-2; i >= 0; --i) {
+      if (newRho[i] >= newRho[i+1])
+        newRho[i] = std::nextafter(newRho[i+1], 0.0);
+    }
+    if (!(newRho[0] > 0))
+      throw std::runtime_error("realignment cannot represent positive shell masses");
     Menc[f] = newRho;
     Rho[f][0] = 3 * Menc[f][0] / pow(newR[0], 3);
     for (int i = 1; i < param.N; ++i) {

@@ -45,6 +45,36 @@ void checkMassRealignment() {
   std::cout<<"cumulative-mass remap: power law, inner/outer boundaries, trace fluid, repeated identity passed\n";
 }
 
+void checkRoundoffShellMass() {
+  ThreeFluidSim s;s.initSolver(8);
+  for(int f=0;f<NF;++f) {
+    const double scale=f==FD?1e-16:1.+f;
+    s.R[f].setLinSpaced(8,1.,8.);
+    for(int i=0;i<8;++i)
+      s.Menc[f][i]=scale*(i<5?.1*(i+1):1.);
+  }
+  const auto original=s.Menc;
+  // Several adjacent cumulative masses are equal, including the outer pair.
+  for(int repeat=0;repeat<10;++repeat) {
+    s.realign();s.sanityCheck();
+    for(int f=0;f<NF;++f) {
+      if(s.Menc[f][7]!=original[f][7])
+        throw std::runtime_error("roundoff repair changed total mass");
+      double integrated=0;
+      for(int i=0;i<8;++i) {
+        if(!(s.Rho[f][i]>0) || !(s.U[f][i]>0) ||
+           (i && !(s.Menc[f][i]>s.Menc[f][i-1])))
+          throw std::runtime_error("roundoff repair left an empty shell");
+        const double lo=i?s.R[f][i-1]:0;
+        integrated+=s.Rho[f][i]*(std::pow(s.R[f][i],3)-std::pow(lo,3))/3;
+      }
+      if(std::abs(integrated/original[f][7]-1)>2e-15)
+        throw std::runtime_error("roundoff repair density integral lost mass");
+    }
+  }
+  std::cout<<"roundoff shell-mass repair: positive shells and fixed total mass passed\n";
+}
+
 void checkFormationModes() {
   ThreeFluidSim initial;initial.initSolver(8);
   initial.param.ms=.1;initial.param.mb=.2;initial.param.md=.01;
@@ -112,6 +142,7 @@ void setup(ThreeFluidSim& s,int mode) {
 
 int main(){try {
   checkMassRealignment();
+  checkRoundoffShellMass();
   checkFormationModes();
   for(int mode=0;mode<9;++mode) {
     ThreeFluidSim s;setup(s,mode);

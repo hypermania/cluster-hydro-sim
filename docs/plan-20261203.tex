@@ -1,0 +1,360 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=0.8in]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,longtable}
+\usepackage{hyperref}
+\title{HydroSim: the 3 December comparison plan}
+\author{Working simulation report}
+\date{9 December 2026}
+\begin{document}
+\maketitle
+\noindent\textbf{Status.} All 26 primary runs have stopped. Three reached
+their time horizons, seven reached the density ceiling, fourteen reached
+the million-step cap, and two failed in relaxation. Their useful initial
+histories are retained. All 26 case pages and eight grouped radii/mass
+figures are available. The comparison states which processes remain unmatched.
+
+\section{Initial conditions and cases}
+We use the canonical Plummer initializer with 500 radial zones. Tasks 1
+and 2 contain initially $N_s=10^8$ single stars; tasks 3 and 4 contain
+$N_s=10^6$, $N_d=10^7$, $m_d/m_s=0.1$, and $M_d=M_s$.
+Each group includes no binaries, primordial binaries without formation,
+three-body formation only, and three-body plus tidal capture formation.
+The primordial fraction is $f_b=N_b/(N_s+N_b)=10^{-6}$ without dark matter
+and $10^{-4}$ with dark matter. Thus $N_s$ counts singles, not the total
+number of stellar constituents. Binaries have $m_b=2m_s$.
+Negligible positive numerical tracers regularize absent components.
+
+Tasks 2 and 4 use initial tidal radii $r_{t,0}/a=5,10$.
+The implemented radius is
+\begin{equation}
+ r_t=r_{t,0}[M(t)/M(0)]^{1/3},
+\end{equation}
+with outer-shell material drained
+by the existing $1-\lambda\Delta\hat t$ prescription, $\lambda=50$.
+This is not Yiming's sharp free-surface cut: matter initially beyond
+$r_{t,0}$ is present and subsequently drained. The isolated no-binary
+case also scans $\gamma=0.01$, $0.1$, and $0.4$ in the encounter
+Coulomb logarithms.
+The conductivity multiplier remains unity. There are 26 primary cases.
+
+\section{Time conversion, especially task 4b}
+To compare with Yiming's physical clock, we adopt $m_s=M_\odot$ and
+initial virial radius $r_{v,0}=2\,\mathrm{pc}$. For a Plummer sphere,
+\begin{align}
+ a&=\frac{3\pi}{16}r_{v,0}=1.178097\,\mathrm{pc}, &
+ r_h&=\frac{a}{\sqrt{2^{2/3}-1}}=1.537141\,\mathrm{pc},\\
+ t_{\rm rh,0}&=\frac{0.138N_{\rm obj}}{\ln(0.01N_{\rm obj})}
+ \sqrt{\frac{r_h^3}{GM_{\rm tot,0}}}.
+ \label{eq:clock}
+\end{align}
+Here $N_{\rm obj}=N_s+N_b+N_d$ counts each binary as one centre of mass,
+whereas $M_{\rm tot,0}=m_s(N_s+2N_b)+m_dN_d$. The clock is fixed at
+initialization; it is not recomputed after stripping or formation. All
+three values of $\gamma$ use the same plotting clock, so changing the
+encounter rate does not merely relabel time.
+
+In task 4b,
+\begin{align}
+ N_b&=\frac{10^{-4}}{1-10^{-4}}10^6=100.010001,\\
+ N_{\rm obj}&=11000100.010001, &
+ M_{\rm tot,0}&=2000200.020002\,M_\odot,\\
+ t_{\rm rh,0}&=2.627297\,\mathrm{Gyr}, &
+ \frac{12\,\mathrm{Gyr}}{t_{\rm rh,0}}&\simeq4.5674.
+\end{align}
+The alternative single-star-only clock, evaluated with $N_s,M_s$, is
+$0.425736\,\mathrm{Gyr}$. Consequently the same 12 Gyr is approximately
+28.187 single-star relaxation times. These two conventions must not be
+mixed. Without DM, $N_s=10^8$ gives $t_{\rm rh,0}=2.838238\,\mathrm{Gyr}$
+at the same physical size. Tasks 1--3 target $17t_{\rm rh,0}$; task 4
+targets 12 Gyr. No run targets the former $170t_{\rm rh}$ horizon.
+
+For code units $M_0=4\pi\rho_0a^3$ and
+$t_{\rm dyn,0}=(4\pi G\rho_0)^{-1/2}$, the conduction time unit obeys
+\begin{equation}
+ \frac{t_0}{t_{\rm dyn,0}}=\frac{1}{3\hat m_s\ln\Lambda_{\rm ref}},
+ \qquad
+ \frac{t_0}{t_{\rm rh,0}}=
+ \frac{\sqrt{\hat M_{\rm tot,0}}\ln(0.01N_{\rm obj})}
+ {0.414\hat m_sN_{\rm obj}\ln\Lambda_{\rm ref}\hat r_h^{3/2}}.
+\end{equation}
+The initializer tests this conversion independently of the physical-unit
+Python calculation. The stock pair-dependent encounter logarithms remain
+unchanged in form; a common plotting clock does not imply identical
+multi-component relaxation coefficients to Yiming's implementation.
+
+\section{Accepted histories and comparison conventions}
+Each run stops after at most $10^6$ steps. A late shell crossing or failed
+solve does not discard the earlier accepted history. We retain that
+history for analysis and report its endpoint separately from the intended
+horizon. At the first state change with nonadvancing stored time, we
+exclude that record and the subsequent tail. This criterion identifies
+one known numerical pathology; it does not establish convergence of every
+preceding state. Raw output is retained unchanged.
+
+Lagrangian radii enclose fixed fractions
+$10^{-4},10^{-3},10^{-2},0.1,0.5,0.9,0.99$ of the initial stellar mass.
+A radius is undefined once too little stellar mass remains. Profiles are
+saved at scheduled times and whenever central single-star density doubles,
+so the final contraction is not lost between fixed-time snapshots.
+The radii/mass comparison uses Yiming's two-panel presentation, common
+axes, one colour per run, and dotted tidal-radius curves. Numerical
+endpoints will be identified rather than extrapolated to a requested horizon.
+
+\section{Campaign outcomes}
+Table entries below are evaluated at the end of the retained advancing
+prefix, which can precede the terminal solver timestamp. ``Density''
+denotes the configured density ceiling, ``steps'' the million-step cap,
+and ``failed'' an exception. These are endpoint classifications, not
+reasons to discard the preceding evolution. Formed binaries are inferred
+from the accepted binary-mass budget after accounting for tidal escape.
+\begingroup\small
+\input{output/december500/results-table.tex}
+\endgroup
+
+The one-million-step cap bounds runtime rather than physical time. The
+capped runs took approximately 3380--3630 seconds each, or 56--61 minutes,
+on this machine. Small adaptive timesteps near contraction or tidal
+depletion can consume this budget without substantial physical advance.
+No additional integrations were started to evade the cap.
+
+The no-binary collapse times for $\gamma=0.01,0.1,0.4$ are approximately
+$15.5928,13.3653,12.3068$ initial relaxation times. The smallest scanned
+value is closest to the published CMC collapse near 16.8, although still
+about 7.2\% early. This is a timing comparison, not a simultaneous fit
+to all radii or to formation rates.
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{output/december500/cmc_comparison/gamma_scan.pdf}
+\caption{Task 1a: the seven fixed-initial-mass radii for each scanned
+$\gamma$ (black dashed), compared with published CMC (gray). All panels
+use the same axes and the same initial plotting clock. Increasing
+$\gamma$ advances collapse and worsens the collapse-time match in this
+scan. No time rescaling is applied.}
+\end{figure}
+
+In task 4b with $r_{t,0}/a=10$, the run reaches 12 Gyr with retained
+total-mass fraction 0.8150. The $r_{t,0}/a=5$ case fails in relaxation
+near $4.277t_{\rm rh,0}$, about 11.24 Gyr. Its final saved mass is
+effectively zero. That final nearly empty state is outside the continuum
+model's useful regime; the earlier stripping history, rather than the
+terminal density, is the interpretable result. A strictly advancing clock
+alone does not validate such a terminal state.
+
+\section{Isolated comparisons}
+The no-formation control reaches its density ceiling after contraction
+near $15.593t_{\rm rh,0}$, earlier than the published CMC collapse near
+$16.80t_{\rm rh,0}$. This comparison uses $N_s=10^8$ in both calculations;
+the former particle-number mismatch is absent. The three-body plus
+capture run reaches the requested $17t_{\rm rh,0}$. Other runs stopped
+at the numerical limits listed above. The figures below show the
+retained portions of the complete saved histories.
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.83\textwidth]{output/december500/cmc_comparison/fig2_overlay.pdf}
+\caption{Published CMC Fig.~2 (dashed) and HydroSim (solid), both initially
+containing $10^8$ single stars. Top: fixed-initial-mass Lagrangian radii.
+Bottom: retained binary numbers. No time, radius, or population fit is
+applied. The HydroSim three-body calculation reached the step cap;
+its frozen-clock tail is excluded.}
+\end{figure}
+
+\clearpage
+\section{Tides and dark matter across the four binary prescriptions}
+The following comparisons retain useful portions of all runs. The
+left panels show fixed-initial-stellar-mass radii and dotted tidal radii;
+the right panels show total retained mass. Black is isolated, blue is
+$r_{t,0}/a=5$, and orange is $r_{t,0}/a=10$. Curves end at their actual
+retained endpoint. The isolated DM target is longer than the tidal DM
+target in these units: 17 versus approximately 4.57. No curve is extended
+to the common axis limit by extrapolation.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{output/december500/plots/radii_mass_dm0_model0.pdf}
+\includegraphics[width=\textwidth]{output/december500/plots/radii_mass_dm1_model0.pdf}
+\caption{No binaries: without DM (top), with DM (bottom). Primordial
+tracers have negligible mass and binary heating is disabled.}
+\end{figure}
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{output/december500/plots/radii_mass_dm0_model1.pdf}
+\includegraphics[width=\textwidth]{output/december500/plots/radii_mass_dm1_model1.pdf}
+\caption{Primordial binaries, formation off: without DM (top,
+$f_b=10^{-6}$), with DM (bottom, $f_b=10^{-4}$). The nearly depleted
+$r_{t,0}/a=5$ DM endpoint is not a resolved continuum prediction.}
+\end{figure}
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{output/december500/plots/radii_mass_dm0_model2.pdf}
+\includegraphics[width=\textwidth]{output/december500/plots/radii_mass_dm1_model2.pdf}
+\caption{Three-body formation only: without DM (top), with DM (bottom).
+Long integrations at tiny timesteps need not reach the requested time;
+their retained endpoints are given in the table.}
+\end{figure}
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{output/december500/plots/radii_mass_dm0_model3.pdf}
+\includegraphics[width=\textwidth]{output/december500/plots/radii_mass_dm1_model3.pdf}
+\caption{Three-body plus tidal capture formation: without DM (top), with
+DM (bottom). These use the existing capture law, not a model that tracks
+capture survival or stellar collision products.}
+\end{figure}
+\clearpage
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.83\textwidth]{output/december500/cmc_comparison/fig3_overlay.pdf}
+\caption{Published CMC Fig.~3 (solid) and HydroSim (dashed). We select the
+nearest saved central-density stages, not equal absolute times. Snapshot
+spacing is a factor two in central density; no density or radius scaling
+is fitted. The resolved envelope is close to the CMC envelope. Because
+the stage is conditioned on density, this does not establish agreement
+in the density-versus-time evolution. Only visible reference segments
+are extracted where later CMC curves obscure earlier ones.}
+\end{figure}
+
+\section{Capture versus physical collisions}
+The simulation uses the existing dimensionless number sources
+\begin{align}
+ \hat S_{\rm tc}&=\frac{3.52\times10^{-6}}{(4\pi\hat m_s)^2}
+ \frac{\hat\rho_s^2}{\ln\Lambda_{sd}\sqrt{\hat U_s}},\\
+ \hat S_{3b}&=0.0009373511756007407(4\pi\hat m_s)
+ \frac{\hat\rho_s^3}{\ln\Lambda_{sd}\hat U_s^{9/2}},\\
+ \ln\Lambda_{sd}&=\ln\!\left[\frac{0.8\hat M_{\rm tot}}
+ {\hat m_s+\hat m_d}\right].
+\end{align}
+The capture-only contribution is disabled in the three-body cases.
+The local update transfers $\delta\hat\rho=\hat m_b
+(\hat S_{\rm tc}+\hat S_{3b})\Delta\hat t$ from singles to binaries,
+keeps $\hat U_s$ unchanged, and assigns the transferred kinetic energy
+to the binary fluid. Thus formation preserves local thermal energy;
+this is not a bookkeeping model for the radiated tidal energy, stellar
+internal excitation, or binary binding energy. Binary encounter heating
+is a separate operator. In particular the capture velocity exponent
+here is $v_0^{-1}$, not the $v_0^{-1.2}$ fit below.
+
+Press and Teukolsky's Eqs.~(59)--(61), checked in the original
+\href{https://authors.library.caltech.edu/records/r1cjw-xz585}{1977 paper},
+give the per-star rates for identical stars
+\begin{align}
+ \Gamma_{\rm cap}&=1.25\times10^{-19}
+ \left(\frac{R_*}{R_\odot}\right)^{0.9}
+ \left(\frac{m_*}{M_\odot}\right)^{1.1}
+ \left(\frac{v_0}{10\,\mathrm{km\,s^{-1}}}\right)^{-1.2}
+ \left(\frac{n_*}{10^4\,\mathrm{pc^{-3}}}\right)\mathrm{s^{-1}},\\
+ \Gamma_{\rm coll}&=7.73\times10^{-20}
+ \left(\frac{R_*}{R_\odot}\right)
+ \left(\frac{m_*}{M_\odot}\right)
+ \left(\frac{v_0}{10\,\mathrm{km\,s^{-1}}}\right)^{-1}
+ \left(\frac{n_*}{10^4\,\mathrm{pc^{-3}}}\right)\mathrm{s^{-1}}.
+\end{align}
+Here $v_0$ is the three-dimensional rms stellar speed. The event rate
+per volume is $n_*\Gamma/2$, avoiding double counting identical pairs.
+Their ratio is $1.617(R_*/R_\odot)^{-0.1}(m_*/M_\odot)^{0.1}
+(v_0/10\,\mathrm{km\,s^{-1}})^{-0.2}$: capture and collisions need not
+be widely separated in rate. These focused, polytropic estimates do not
+guarantee that every captured pair survives as a binary.
+
+For geometric contact distance $r_p=R_1+R_2$, two-body energy and angular
+momentum conservation instead give the general focusing expression
+\begin{equation}
+ \Sigma_{\rm coll}(v)=\pi r_p^2
+ \left[1+\frac{2G(m_1+m_2)}{r_pv^2}\right].
+\end{equation}
+A noncontact capture channel should integrate over pericentres above
+$R_1+R_2$, subject to tidal energy loss exceeding the incoming orbital
+energy. Adding an inclusive capture rate and a contact rate without
+separating their domains can double count encounters. A merger product
+is not an intact hard binary and should not receive the binary heating
+prescription. A minimal fluid extension would track merger products in
+a separate stellar mass bin, with consistent mass, energy, radius and
+encounter coefficients. Repeated mergers require more than a single
+fixed-mass bin. This is a proposed extension, not part of these runs.
+
+Lee and Ostriker (1986,
+\href{https://doi.org/10.1086/164674}{ApJ 310, 176}) extend the
+stellar-structure comparison to polytropic indices $3/2$, 2 and 3.
+Their indexed original abstract reports about a 40\% enhancement of the
+$n=3/2$ cross section over $n=3$ near relative speed
+$10\,\mathrm{km\,s^{-1}}$, with a different ordering at low speeds.
+Thus a single constant capture coefficient cannot represent every
+stellar structure. The full article could not yet be retrieved here;
+we do not claim to have validated its detailed merger prescription.
+
+\subsection{Setting the binary fraction in CMC}
+CMC's public COSMIC initializer accepts \texttt{binfrac\_model}; its
+\texttt{cmc} sampler draws primary objects and selects which receive a
+companion. To match $f_b=N_b/(N_s+N_b)$ and a specified $N_s$, choose
+$N_b=f_bN_s/(1-f_b)$ and sample $N_s+N_b$ objects, then verify the
+realized counts in the initial table. Small fractions need exact-count
+selection or a recorded random realization rather than reliance on an
+ensemble mean. Binary masses, separations and eccentricities must also
+be specified; matching $f_b$ alone does not match the heating reservoir.
+This fixes the \emph{initial} fraction. Holding the fraction fixed during
+CMC evolution would require an artificial source/sink and is not the
+same experiment as primordial binaries with formation disabled.
+The sampler convention is checked against the public CMC example and
+COSMIC sampling implementation, not inferred from a simulation flag.
+
+\section{Physical interpretation and limitations}
+The fixed capture coefficient contains the stellar-radius-to-length
+ratio. For the adopted focusing approximation with factors 1.01 and 8.3,
+the coefficient before $\rho_0^2a^6/m_s^2$ is
+\begin{equation}
+ \frac{8\pi^2(1.01)(8.3)}{3\sqrt{2}}\frac{R_*}{a}
+ \simeq156.0\frac{R_*}{a}.
+\end{equation}
+Consequently $3.52\times10^{-6}$ encodes $R_*/a\simeq2.26\times10^{-8}$,
+approximately one solar radius per parsec. At $a=1.1781\,\mathrm{pc}$,
+these unchanged capture runs therefore represent approximately
+$R_*=1.178R_\odot$, not exactly $R_\odot$. No capture coefficient was
+retuned when assigning the physical clock.
+
+For contemporary collision context we use Rodriguez et al. (2022),
+\href{https://doi.org/10.3847/1538-4365/ac2edf}{Secs.~2.2.1--2.2.2}.
+CMC treats ordinary-star contact as a merger, with the product mass
+equal to the summed masses and its evolutionary state supplied by
+COSMIC. During few-body encounters, an expanded merger-product radius
+allows subsequent collisions. These processes differ from depositing
+every tidal encounter into a permanent, fixed-mass binary fluid.
+At the high velocity dispersion implied by $10^8M_\odot$ inside a few
+parsecs, a low-velocity focusing approximation and capture survival
+both require care. Thus the large capture-driven populations in tasks
+1d/2d are predictions of the implemented prescription, not a validated
+match to CMC with stellar mergers included.
+
+The resolved initial and contraction phases remain useful even where a
+run later stalls or fails. Post-collapse oscillations, nearly empty
+clusters and fixed-clock tails are not established physical predictions.
+The step cap and retained-prefix analysis bound cost and preserve
+information; they do not establish spatial or temporal convergence.
+No additional runs were used to fit away these limitations.
+
+\paragraph{Reproducibility.}
+The campaign uses simulation revision \texttt{d5ac757} and the final
+analysis scripts are at \texttt{1d47a06} on branch
+\texttt{hydrosim\_20261209}. Each case records its effective
+initialization, evolution and observer parameters, stopping reason and
+binary output. The immutable campaign manifest also records executable
+hash and command lines. The final regression suite passes all C++ checks
+and 42 Python tests, with one optional test skipped. No fast-math flags
+were used in the simulation build.
+
+\section{Summary}
+All 26 prescribed configurations have been evaluated, with successful
+initial evolution retained independently of the stopping reason. The
+largest relative mass-budget residual, including tracked tidal escape,
+is $8.1\times10^{-10}$ over the retained histories. This checks mass
+bookkeeping, not convergence of the density or energy evolution.
+
+The isolated capture runs reach their horizons and form approximately
+$2.586\times10^7$ binaries without DM and $1.043\times10^5$ with DM.
+Those populations are very different from the three-body-only runs;
+the inclusion of tidal capture is therefore a major physical-model
+choice, not a small perturbation. Direct collisions and capture survival
+must be treated consistently before identifying these populations with
+CMC merger-inclusive predictions.
+
+The observer's energy diagnostic is $K+W$, excluding binary internal
+binding energy and energy carried away by escaped material. Its endpoint
+changes in the isolated capture runs are $0.431|E_0|$ and $0.706|E_0|$.
+They must not be reported as violations of a complete conserved energy
+budget: encounter heating is present and the relevant reservoir is not
+included in $K+W$. Nor do they prove that the numerical energy errors are
+small. Resolving those errors would require a separately closed energy
+budget and convergence study.
+\end{document}

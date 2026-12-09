@@ -1,5 +1,82 @@
 # Cluster Hydro Simulation
 
+## December campaign (branch `hydrosim_20261209`)
+
+Start with [the reproduction and handoff guide](docs/campaign-20261203.md).
+It specifies all 26 configurations, build/run/plot/report commands, parameter
+provenance, and unresolved numerical limitations. The [LaTeX report source](docs/plan-20261203.tex)
+records the results; simulation data and generated PDFs are not stored in Git.
+The December setup supersedes the November settings below for this campaign.
+
+## 20 November campaign
+
+Build `make output/run_plan` and run
+`python3 script/run_plan.py output/plan500 --zones 500 --workers 4`.
+The campaign requires a clean committed worktree and fresh output directory.
+For split campaigns, `script/collect_plan.py CAMPAIGN... --output coverage.json`
+indexes unique cases and preserves all attempt records. It verifies live process
+identity, distinguishes interrupted attempts from terminal results, and rejects
+mixed numerical executables. This is a coverage index, not a scientific validity
+audit: reaching the horizon alone does not establish a valid trajectory.
+`make output/diagnose_conduction_boundary` builds a standalone characterization
+of the existing inner conduction row: with all physical coefficients zero it
+still resets `U[0]` to `U[1]`, including at zero timestep. Its checks confirm
+this matrix/controller behaviour, not physical time consistency. See the
+campaign note for the resulting timestep-control limitation.
+It covers 58 cases: all 1a--5d binary/DM combinations, common initial tidal
+radii 2, 5, 10, 20, 50, 100, and the isolated no-binary gamma=0.1/0.4 controls.
+Default gamma is 0.01; beta is 1, with no fitted conduction multiplier.
+Every case targets 170 initial stellar half-mass relaxation times, has
+one million stellar constituents, and uses the canonical Plummer initializer.
+The cumulative-mass remap includes a roundoff repair for empty numerical shells.
+
+Primordial binary fraction means N_b/(N_s+N_b)=1e-6, with formation off.
+Formation cases start at M_b/M_s=1e-10 (about 5e-5 binaries).
+No-binary controls retain that positive numerical tracer but disable binary
+heating and formation. No-DM cases have M_d/M_s=1e-16 and stellar-mass tracer
+particles; DM cases have M_d/(M_s+M_b)=1, equal Plummer scale radii, and
+m_d/m_s=1e-10. This distinction prevents interpreting an expanding hot
+trace halo as part of the specified no-DM model.
+
+Tidal cases use `TIDAL_CUTOFF_MASS_SCALED`, drain coefficient 50, and
+r_J=r_J,0 (M/M_initial)^(1/3). The existing sink omits cell zero and
+weights a straddling cell linearly in radius. Observer escape accounting
+matches that implemented prescription, rather than assuming a different
+volume-weighted sink. The maximum timestep is 0.01, below 1/50.
+
+All effective evolution, initialization and observer parameters are saved
+using the common serializer. The clock uses
+L_ref=ln[0.4*2*M_initial/(m_s+m_d)] and
+t0/t_rh,0=ln(0.01*N_star)/(0.414*L_ref*sqrt(M_stars,0)*r_h,0^1.5),
+with r_h,0=1/sqrt(2^(2/3)-1). For DM cases this is the *stellar reference*
+clock, not a measured relaxation time for the combined system.
+
+Binary little-endian double outputs are sampled every 20 accepted steps
+and at the terminal accepted state. `history.dat` has 27 columns: time,
+time/t_rh, total mass, retained binary number, central stellar density and
+U, density-weighted core radius, core object count, King core radius,
+kinetic and gravitational energies, next timestep, stellar mass, seven
+fixed-initial-mass Lagrangian radii and seven current-mass radii. Fractions
+are 0.0001, 0.001, 0.01, 0.1, 0.5, 0.9, 0.99; radii are in initial virial
+radius units. Missing enclosed-mass targets are NaN, not zero radii.
+
+`components.dat` has 17 columns: time; M_s/b/d; central rho_s/b/d;
+central U_s/b/d; cumulative escaped M_s/b/d; cumulative births inferred
+from the accepted binary-mass budget; current r_J; total mass budget
+residual; DM mass budget residual. `rates.dat` has time, instantaneous
+three-body number rate (a passive counterfactual when disabled), and
+the same accepted birth count. The budget counts include any residual
+roundoff and are not an event-by-event integer catalogue.
+
+Profile snapshots have nine columns: r, rho_s, rho_b, U_s, U_b,
+M_s+M_b, rho_d, U_d, M_d. Requested times and actual times are distinct;
+`profile_times.dat` records index, code time and time/t_rh. Final steps may
+overshoot. Failures never append an invalid partial state. `status.txt`
+distinguishes final time, density threshold, step limit and exception;
+the launcher returns failure if any case does not reach its target.
+Mass conservation does not imply energy conservation. Below roughly
+1000 core objects, the continuum model also needs physical caution.
+
 `cluster-hydro-sim` is a research code for the secular evolution of a
 spherically symmetric, self-gravitating system with three components:
 
@@ -80,7 +157,11 @@ One evolution step consists of:
    component's final enclosed mass to its pre-remap value. If its outer
    radius is smaller than the common maximum, stretch its final source
    shell to that maximum without adding mass, avoiding vacuum cells in the
-   positive-density solver. This changes neither the thermal boundary nor
+   positive-density solver. If adjacent cumulative masses round equal, walk
+   inward from the fixed total and lower the interior value to the next
+   representable value below its neighbour. This reserves a positive mass
+   increment for each shell without changing total mass; sub-ULP tail masses
+   are not physically resolved by this repair. This changes neither the thermal boundary nor
    the physical tidal-removal prescription.
 
 Formation is therefore applied before hydrostatic projection. The accepted
